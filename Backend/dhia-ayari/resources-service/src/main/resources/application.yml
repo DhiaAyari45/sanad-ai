@@ -1,0 +1,63 @@
+server:
+  port: 8084
+
+spring:
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connect-timeout: 2000
+            read-timeout: 2000
+  application:
+    name: resources-service
+  config:
+    # Le Config Server (Backend/Infrastructure) surcharge ces valeurs lorsqu'il est disponible.
+    import: "optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5433}/sanad_resources
+    username: ${DB_USER:sanad_resources}
+    password: ${DB_PASSWORD:sanad_resources_dev}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  sql:
+    init:
+      mode: always
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5673}
+    username: ${RABBITMQ_USER:sanad}
+    password: ${RABBITMQ_PASSWORD:sanad_dev}
+    publisher-confirm-type: simple
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER:http://localhost:8180/realms/sanad}
+
+sanad:
+  security:
+    audience: ${KEYCLOAK_AUDIENCE:sanad-api}
+
+eureka:
+  client:
+    # Relire le registre toutes les 5 s (30 s par défaut) : évite les 503 après un démarrage.
+    registry-fetch-interval-seconds: 5
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+  instance:
+    # Les services écoutent sur 127.0.0.1 en local : on enregistre cette adresse (surchargée en conteneur).
+    prefer-ip-address: true
+    # Un service arrêté brutalement est retiré en 60 s environ (mesuré ; Eureka compte deux fois la durée du bail).
+    lease-renewal-interval-in-seconds: 10
+    lease-expiration-duration-in-seconds: 30
+    ip-address: ${EUREKA_INSTANCE_IP:127.0.0.1}
+
+# Le client Eureka garde déjà le registre en mémoire : pas de second cache (35 s) dans le load balancer.
+spring.cloud.loadbalancer.cache.enabled: false
