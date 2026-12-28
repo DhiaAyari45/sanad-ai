@@ -1,0 +1,49 @@
+package tn.esprit.sanad.notifications;
+
+import java.nio.charset.StandardCharsets;
+import org.bson.Document;
+import org.springframework.amqp.core.Binding;
+import org.springframework.amqp.core.BindingBuilder;
+import org.springframework.amqp.core.Queue;
+import org.springframework.amqp.core.TopicExchange;
+import org.springframework.amqp.rabbit.annotation.EnableRabbit;
+import org.springframework.amqp.rabbit.annotation.RabbitListener;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.stereotype.Component;
+
+@Component
+public class MessageEventConsumer {
+    private final MongoTemplate mongo;
+    private final NotificationController notifications;
+    public MessageEventConsumer(MongoTemplate mongo,NotificationController notifications) {
+        this.mongo=mongo; this.notifications=notifications;
+    }
+
+    @RabbitListener(queues="sanad.notifications.message-sent")
+    public void onMessage(byte[] body) {
+        Document event=Document.parse(new String(body,StandardCharsets.UTF_8));
+        if (!"MessageSent".equals(event.getString("eventType"))) return;
+        String eventId=event.getString("eventId");
+        Document payload=event.get("payload",Document.class);
+        if (eventId==null || payload==null || payload.getString("recipientSub")==null) return;
+        if (mongo.exists(new Query(Criteria.where("_id").is(eventId)),"processed_events")) return;
+        notifications.createMessageNotification(eventId,payload.getString("recipientSub"),payload.getString("conversationId"));
+        mongo.insert(new Document("_id",eventId),"processed_events");
+    }
+
+    @Configuration
+    @EnableRabbit
+    static class RabbitConfiguration {
+        @Bean TopicExchange messagingExchange() { return new TopicExchange("sanad.messaging",true,false); }
+        @Bean Queue notificationQueue() { return new Queue("sanad.notifications.message-sent",true); }
+        @Bean Binding messageBinding(@Qualifier("notificationQueue") Queue notificationQueue,
+                                     @Qualifier("messagingExchange") TopicExchange messagingExchange) {
+            return BindingBuilder.bind(notificationQueue).to(messagingExchange).with("message.sent");
+        }
+    }
+}

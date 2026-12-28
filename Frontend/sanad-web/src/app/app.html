@@ -1,0 +1,35 @@
+<div class="shell">
+  <aside class="side" [class.open]="menuOpen()">
+    <div class="side-head">
+      <a class="brand" routerLink="/" (click)="menuOpen.set(false)"><span class="mark" lang="ar">سند</span><strong>Sanad AI</strong></a>
+      <button class="menu-toggle" type="button" [attr.aria-expanded]="menuOpen()" aria-controls="menu"
+        (click)="menuOpen.set(!menuOpen())"><app-icon name="menu" /> Menu</button>
+    </div>
+    <nav id="menu" aria-label="Navigation principale">
+      @for (entry of nav; track entry.path) {
+        @if (visible(entry)) {
+          <a [routerLink]="entry.path" routerLinkActive="active" ariaCurrentWhenActive="page"
+            [routerLinkActiveOptions]="{ exact: entry.path === '/' }" (click)="menuOpen.set(false)">
+            <app-icon [name]="entry.icon" />{{ entry.label }}</a>
+        }
+      }
+    </nav>
+  </aside>
+  <main>
+    <div class="account">
+      @if (auth.authenticated()) { <span>{{ auth.user() }}</span><button class="secondary" (click)="auth.logout()">Déconnexion</button> }
+      @else if (auth.ready()) { <button (click)="auth.login()">Connexion</button> }
+    </div>
+    @if (!auth.ready()) { <p role="status">Connexion en cours…</p> }
+    @else { <router-outlet /> }
+  </main>
+  @if (auth.authenticated()) {
+    <nav class="tabs" aria-label="Accès rapide">
+      @for (entry of tabs; track entry.path) {
+        <a [routerLink]="entry.path" routerLinkActive="active" ariaCurrentWhenActive="page"
+          [routerLinkActiveOptions]="{ exact: entry.path === '/' }" (click)="menuOpen.set(false)">
+          <app-icon [name]="entry.icon" [size]="22" />{{ entry.label }}</a>
+      }
+    </nav>
+  }
+</div>

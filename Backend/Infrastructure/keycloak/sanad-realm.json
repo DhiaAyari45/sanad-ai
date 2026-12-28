@@ -1,0 +1,137 @@
+{
+  "realm": "sanad",
+  "enabled": true,
+  "displayName": "Sanad AI",
+  "loginTheme": "sanad",
+  "internationalizationEnabled": true,
+  "supportedLocales": [
+    "fr",
+    "en",
+    "ar"
+  ],
+  "defaultLocale": "fr",
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "resetPasswordAllowed": false,
+  "bruteForceProtected": true,
+  "permanentLockout": false,
+  "failureFactor": 5,
+  "waitIncrementSeconds": 60,
+  "maxFailureWaitSeconds": 900,
+  "maxDeltaTimeSeconds": 43200,
+  "quickLoginCheckMilliSeconds": 1000,
+  "minimumQuickLoginWaitSeconds": 60,
+  "passwordPolicy": "length(12) and lowerCase(1) and digits(1) and specialChars(1) and notUsername and notEmail",
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "revokeRefreshToken": true,
+  "refreshTokenMaxReuse": 0,
+  "roles": {
+    "realm": [
+      {
+        "name": "patient"
+      },
+      {
+        "name": "praticien"
+      },
+      {
+        "name": "organisation"
+      },
+      {
+        "name": "coordinateur"
+      },
+      {
+        "name": "admin"
+      },
+      {
+        "name": "service"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "sanad-api",
+      "name": "Sanad API audience",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false
+    },
+    {
+      "clientId": "sanad-web",
+      "name": "Sanad local web client",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "${SANAD_PUBLIC_URL:http://localhost:4200}/*",
+        "${SANAD_PUBLIC_URL_ALT:http://127.0.0.1:4200}/*"
+      ],
+      "webOrigins": [
+        "${SANAD_PUBLIC_URL:http://localhost:4200}",
+        "${SANAD_PUBLIC_URL_ALT:http://127.0.0.1:4200}"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "${SANAD_PUBLIC_URL:http://localhost:4200}/*##${SANAD_PUBLIC_URL_ALT:http://127.0.0.1:4200}/*"
+      },
+      "protocolMappers": [
+        {
+          "name": "sanad-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "sanad-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "sanad-internal",
+      "name": "Sanad service-to-service account",
+      "description": "Client credentials des microservices pour les appels /internal/**",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${SANAD_INTERNAL_CLIENT_SECRET}",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "attributes": {
+        "access.token.lifespan": "300"
+      },
+      "protocolMappers": [
+        {
+          "name": "sanad-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "sanad-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "service-account-sanad-internal",
+      "enabled": true,
+      "serviceAccountClientId": "sanad-internal",
+      "realmRoles": [
+        "service",
+        "default-roles-sanad"
+      ]
+    }
+  ]
+}

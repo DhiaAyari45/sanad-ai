@@ -1,0 +1,50 @@
+<h1>Consultations</h1>
+<app-feedback [notice]="notice()" [error]="error()" [result]="result()" />
+<div class="columns">
+  <div class="wide stack">
+    <section class="panel"><h2>Créneaux disponibles</h2>
+      <div class="days">@for (group of days(); track group.name) {
+        <div><h3>{{ group.name }}</h3>@for (item of group.slots; track item['id']) {
+          <button class="slot" [disabled]="!auth.hasAnyRole(['patient', 'admin'])" [attr.aria-pressed]="appointment.creneauId === item['id']" (click)="selectSlot(item['id'])">
+            {{ time(item['debut']) }} à {{ time(item['fin']) }}<small>Praticien {{ shortId(item['practitioner_sub']) }}</small></button>
+        }</div>
+      }</div>
+      @if (!slots().length) { <p class="muted">{{ empty('Aucun créneau libre pour le moment.') }}</p> }
+      <div class="actions">
+        @if (auth.hasAnyRole(['patient', 'admin'])) { <button [disabled]="busy() || !appointment.creneauId" (click)="book()">Réserver ce créneau</button> }
+        <button class="secondary" (click)="load()">Actualiser</button></div></section>
+    <section class="panel"><h2>Mes rendez-vous</h2>
+      <ul class="rows appointment-list">@for (item of appointments(); track item['id']) {
+        <li><div class="grow"><strong>Rendez-vous {{ shortId(item['id']) }}</strong><span class="muted">Réservé le {{ dateTime(item['created_at']) }}</span></div>
+          <span [class]="tone(item['status'])">{{ label(item['status']) }}</span>
+          @if (item['status'] === 'BOOKED') {
+            <div class="actions"><button [disabled]="busy()" (click)="openSession(item)">Ouvrir la consultation</button>
+              <button class="secondary" [disabled]="busy()" (click)="cancelAppointment(item)">Annuler</button></div>
+          }</li>
+      } @empty { <li class="muted">{{ empty('Aucun rendez-vous.') }}</li> }</ul></section>
+  </div>
+  <div class="stack">
+    @if (auth.hasAnyRole(['praticien', 'admin'])) {
+      <section class="panel"><h2>Proposer un créneau</h2><label>Début <input type="datetime-local" [(ngModel)]="slot.debut"></label>
+        <label>Fin <input type="datetime-local" [(ngModel)]="slot.fin"></label><button [disabled]="busy() || !slot.debut || !slot.fin" (click)="createSlot()">Ajouter le créneau</button></section>
+    }
+    <section class="panel"><h2>Consultation en cours</h2>
+      @if (current(); as item) {
+        <p class="muted">Rendez-vous {{ shortId(item['id']) }}</p>
+        @if (videoUrl()) { <p><a class="button" [href]="videoUrl()" target="_blank" rel="noopener noreferrer">Rejoindre la visio</a></p> }
+        <ul class="thread">@for (message of sent(); track message['id']) { <li class="me">{{ message['content'] }}</li> }</ul>
+        <label>Message <textarea [(ngModel)]="sessionMessage"></textarea></label><button [disabled]="busy() || !sessionMessage.trim()" (click)="sendSessionMessage()">Envoyer</button>
+        @if (item['patient_sub'] === auth.subject()) {
+          <hr><h3>Accès à votre historique</h3><p class="muted">Le praticien ne voit votre historique que si vous l’autorisez.</p>
+          <button class="secondary" [disabled]="busy()" (click)="allowHistory()">Autoriser l’accès</button>
+        }
+        @if (item['practitioner_sub'] === auth.subject()) {
+          <hr><button class="secondary" [disabled]="busy()" (click)="readSessionHistory()">Voir l'historique autorisé</button>
+          <hr><h3>Ordonnance</h3><label>Code médicament <input [(ngModel)]="prescription.codeMedicament"></label><label>Quantité <input type="number" min="1" [(ngModel)]="prescription.quantite"></label>
+          <label>Instructions <textarea [(ngModel)]="prescription.instructions"></textarea></label>
+          <button [disabled]="busy() || !prescription.codeMedicament || !prescription.instructions" (click)="prescribe()">Prescrire</button>
+        }
+      } @else { <p class="muted">Ouvrez un rendez-vous confirmé pour démarrer la consultation.</p> }
+    </section>
+  </div>
+</div>

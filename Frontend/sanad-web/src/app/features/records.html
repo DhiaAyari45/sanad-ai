@@ -1,0 +1,19 @@
+<h1>Dossiers médicaux</h1>
+<p class="lead">La lecture d’un dossier est journalisée. Votre identifiant : <code>{{ auth.subject() }}</code></p>
+<app-feedback [notice]="notice()" [error]="error()" [result]="result()" />
+<div class="columns">
+  <section class="panel"><h2>Consulter un dossier</h2>
+    <label>Identifiant du patient <input [(ngModel)]="recordPatient" placeholder="Vide pour mon dossier"></label>
+    <div class="actions"><button [disabled]="busy()" (click)="readRecord()">Consulter</button><button class="secondary" [disabled]="busy()" (click)="readPrescriptions()">Voir les ordonnances</button>
+      @if (auth.hasRole('patient')) { <button class="secondary" [disabled]="busy()" (click)="readAccessLog()">Qui a lu mon dossier</button> }</div></section>
+  @if (auth.hasRole('patient')) {
+    <section class="panel"><h2>Mettre à jour mon dossier</h2><p class="muted">L’enregistrement remplace tout le dossier. Cliquez d’abord sur « Consulter » pour reprendre vos données.</p>
+      <label>Groupe sanguin <input [(ngModel)]="record.groupeSanguin"></label>
+      <label>Allergies (séparées par une virgule) <input [(ngModel)]="record.allergies"></label><label>Antécédents (séparés par une virgule) <input [(ngModel)]="record.antecedents"></label>
+      <label>Notes <textarea [(ngModel)]="record.notes"></textarea></label><button [disabled]="busy() || !record.groupeSanguin" (click)="saveRecord()">Enregistrer</button></section>
+    <section class="panel"><h2>Partager mon dossier</h2><label>Identifiant du bénéficiaire <input [(ngModel)]="consent.beneficiaireSub"></label>
+      <label>Accès à <select [(ngModel)]="consent.portee"><option value="DOSSIER">Dossier médical</option><option value="HISTORIQUE">Historique</option><option value="CONTEXTE_IA">Contexte pour l’IA</option></select></label>
+      <button [disabled]="busy() || !consent.beneficiaireSub" (click)="giveConsent()">Accorder l’accès</button><hr><label>Identifiant de l’accès à retirer <input [(ngModel)]="consentId"></label>
+      <button class="secondary" [disabled]="busy() || !consentId" (click)="revokeConsent()">Retirer l’accès</button></section>
+  }
+</div>

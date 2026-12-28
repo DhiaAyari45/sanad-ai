@@ -1,0 +1,33 @@
+<h1>Accréditation</h1>
+<app-feedback [notice]="notice()" [error]="error()" [result]="result()" />
+<div class="columns">
+  <div class="stack">
+    <section class="panel"><h2>{{ auth.hasRole('admin') ? 'Dossiers reçus' : 'Mes dossiers' }}</h2>
+      <ul class="picks dossier-list">@for (item of dossiers(); track item['id']) {
+        <li><button class="pick" [attr.aria-pressed]="selected()?.dossier?.['id'] === item['id']" (click)="selectDossier(item['id'])">
+          <span class="grow">{{ label(item['categorie']) }}, {{ dateTime(item['created_at']) }}</span><span [class]="tone(item['status'])">{{ label(item['status']) }}</span></button></li>
+      } @empty { <li class="muted pick">{{ empty('Aucun dossier.') }}</li> }</ul>
+      <button class="secondary" (click)="load()">Actualiser</button></section>
+    @if (auth.hasAnyRole(['praticien', 'organisation'])) {
+      <section class="panel"><h2>Ouvrir un dossier</h2><label>Catégorie <select [(ngModel)]="accreditationCategory">@if (auth.hasRole('praticien')) {<option value="PRATICIEN">Praticien</option>}@if (auth.hasRole('organisation')) {<option value="ORGANISATION">Organisation</option>}</select></label>
+        <button [disabled]="busy()" (click)="openAccreditation()">Ouvrir le dossier</button></section>
+    }
+  </div>
+  <section class="panel wide">
+    @if (selected(); as file) {
+      <h2>Dossier {{ shortId(file.dossier['id']) }}</h2>
+      <p><span [class]="tone(file.dossier['status'])">{{ label(file.dossier['status']) }}</span></p>
+      @for (d of file.decisions; track d['id']) { <p>{{ label(d['verdict']) }} le {{ dateTime(d['decided_at']) }}@if (d['motif']) { : {{ d['motif'] }} }</p> }
+      <h3>Justificatifs</h3>
+      <ul class="rows">@for (p of file.justificatifs; track p['id']) {
+        <li><div class="grow"><strong>{{ p['file_name'] }}</strong><span class="muted">Ajouté le {{ dateTime(p['uploaded_at']) }}</span></div>
+          <div class="actions"><button class="secondary" [disabled]="busy()" (click)="downloadProof(p)">Télécharger</button><button class="secondary" [disabled]="busy()" (click)="analyzeProof(p)">Analyser</button></div></li>
+      } @empty { <li class="muted">Aucun justificatif.</li> }</ul>
+      <label>Ajouter une pièce (10 Mo maximum) <input #proof type="file" (change)="selectProof($event)"></label><button [disabled]="busy()" (click)="uploadProof(proof)">Ajouter la pièce</button>
+      @if (auth.hasRole('admin') && file.dossier['status'] === 'PENDING') {
+        <hr><h2>Décision administrateur</h2><label>Motif <textarea [(ngModel)]="motif"></textarea></label>
+        <div class="actions"><button [disabled]="busy()" (click)="decide('APPROVED')">Approuver</button><button class="secondary" [disabled]="busy()" (click)="decide('REJECTED')">Refuser</button></div>
+      }
+    } @else { <p class="muted">Choisissez un dossier pour voir ses justificatifs et son suivi.</p> }
+  </section>
+</div>

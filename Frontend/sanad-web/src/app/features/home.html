@@ -1,0 +1,58 @@
+@if (!auth.authenticated()) {
+  <h1>Un espace commun pour agir vite</h1>
+  <p class="lead">Consultations, ressources, urgences et échanges sécurisés pour les acteurs de santé.</p>
+  <div class="tiles">
+    <a routerLink="/ressources"><app-icon name="box" [size]="28" /><strong>Ressources</strong><span>Voir les médicaments et les campagnes</span></a>
+    <a routerLink="/consultations"><app-icon name="calendar" [size]="28" /><strong>Consultations</strong><span>Gérer les créneaux et rendez-vous</span></a>
+    <a routerLink="/urgences"><app-icon name="alert" [size]="28" /><strong>Urgences</strong><span>Coordonner une intervention</span></a>
+  </div>
+} @else {
+  <h1>{{ heading() }}</h1>
+  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+
+  @for (item of alerts().slice(0, 3); track item['_id']) {
+    <section class="banner">
+      <app-icon name="alert" [size]="30" />
+      <div><h2>Urgence, priorité {{ label(item['priorite']).toLowerCase() }}</h2>
+        <p>{{ label(item['status']) }}, créée le {{ dateTime(item['createdAt']) }}</p></div>
+      <a class="button light" routerLink="/urgences">Voir l’alerte</a>
+    </section>
+  }
+
+  @if (consults) {
+    <div class="tiles">
+      <a routerLink="/consultations"><app-icon name="calendar" [size]="28" /><strong>Consultations</strong>
+        <span>{{ appointments().length === 0 ? 'Aucun rendez-vous confirmé' : appointments().length === 1 ? '1 rendez-vous confirmé' : appointments().length + ' rendez-vous confirmés' }}</span></a>
+      <a routerLink="/ressources"><app-icon name="box" [size]="28" /><strong>Trouver un médicament</strong><span>Disponibilité par zone</span></a>
+      <a routerLink="/dossiers"><app-icon name="file" [size]="28" /><strong>{{ auth.hasRole('patient') ? 'Mon dossier médical' : 'Dossiers médicaux' }}</strong><span>Chaque lecture est journalisée</span></a>
+      @if (auth.hasRole('patient')) {
+        <a routerLink="/ia"><app-icon name="spark" [size]="28" /><strong>Décrire mes symptômes</strong><span>Relus par un praticien</span></a>
+      }
+    </div>
+  }
+
+  <div class="columns">
+    @if (managesStock) {
+      <section class="panel wide"><h2>Stocks sous le seuil critique</h2>
+        <ul class="rows">@for (item of stocks().slice(0, 5); track $index) {
+          <li><div class="grow"><strong>{{ item['name'] }}</strong><span class="muted">{{ item['facility_name'] }}, {{ item['zone'] }}</span></div>
+            <div class="meter-box"><span>{{ item['quantity'] }} restants, seuil {{ item['critical_threshold'] }}</span>
+              <div class="meter warn"><i [style.width.%]="percent(item['quantity'], item['critical_threshold'])"></i></div></div></li>
+        } @empty { <li class="muted">{{ empty('Aucun stock critique à afficher.') }}</li> }</ul>
+        <a routerLink="/ressources">Voir tout le stock</a></section>
+    }
+    <section class="panel"><h2>Dernières notifications</h2>
+      <ul class="rows">@for (item of notifications().slice(0, 4); track $index) {
+        <li><div class="grow"><strong>{{ item['title'] }}</strong><span class="muted">{{ dateTime(item['createdAt']) }}</span></div></li>
+      } @empty { <li class="muted">{{ empty('Aucune notification à afficher.') }}</li> }</ul>
+      <a routerLink="/notifications">Toutes les notifications</a></section>
+  </div>
+
+  @if (campaigns().length) {
+    <section class="panel"><h2>Campagnes de dons ouvertes</h2>
+      <ul class="rows">@for (item of campaigns().slice(0, 3); track item['id']) {
+        <li><div class="grow"><strong>Campagne {{ shortId(item['id']) }}</strong><span class="muted">{{ item['donated_quantity'] }} unités reçues sur {{ item['target_quantity'] }}</span></div>
+          <div class="meter-box"><div class="meter"><i [style.width.%]="percent(item['donated_quantity'], item['target_quantity'])"></i></div></div></li>
+      }</ul><a routerLink="/ressources">Voir les campagnes</a></section>
+  }
+}
