@@ -1,0 +1,155 @@
+name: sanad-dev
+services:
+  postgres-messaging:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: sanad_messaging
+      POSTGRES_USER: sanad_messaging
+      POSTGRES_PASSWORD: ${MESSAGING_DB_PASSWORD:?Définir MESSAGING_DB_PASSWORD dans Backend/Infrastructure/.env}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - messaging_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sanad_messaging -d sanad_messaging"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  postgres-resources:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: sanad_resources
+      POSTGRES_USER: sanad_resources
+      POSTGRES_PASSWORD: ${RESOURCES_DB_PASSWORD:?Définir RESOURCES_DB_PASSWORD dans Backend/Infrastructure/.env}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - resources_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sanad_resources -d sanad_resources"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  postgres-consultation:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: sanad_consultation
+      POSTGRES_USER: sanad_consultation
+      POSTGRES_PASSWORD: ${CONSULTATION_DB_PASSWORD:?Définir CONSULTATION_DB_PASSWORD dans Backend/Infrastructure/.env}
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - consultation_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sanad_consultation -d sanad_consultation"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  postgres-accreditation:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: sanad_accreditation
+      POSTGRES_USER: sanad_accreditation
+      POSTGRES_PASSWORD: ${ACCREDITATION_DB_PASSWORD:?Définir ACCREDITATION_DB_PASSWORD dans Backend/Infrastructure/.env}
+    ports:
+      - "127.0.0.1:5435:5432"
+    volumes:
+      - accreditation_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sanad_accreditation -d sanad_accreditation"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  postgres-ai:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: sanad_ai
+      POSTGRES_USER: sanad_ai
+      POSTGRES_PASSWORD: ${AI_DB_PASSWORD:?Définir AI_DB_PASSWORD dans Backend/Infrastructure/.env}
+    ports:
+      - "127.0.0.1:5436:5432"
+    volumes:
+      - ai_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sanad_ai -d sanad_ai"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  redis:
+    image: redis:7
+    ports:
+      - "127.0.0.1:6379:6379"
+
+  mongodb:
+    image: mongo:8
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - mongo_data:/data/db
+
+  minio:
+    image: ghcr.io/projekt-manager-org/minio:RELEASE.2025-09-07T16-13-09Z
+    command: server /data --console-address ':9001'
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Définir MINIO_ROOT_USER dans Backend/Infrastructure/.env}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Définir MINIO_ROOT_PASSWORD dans Backend/Infrastructure/.env}
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:19001:9001"
+    volumes:
+      - minio_data:/data
+
+  qdrant:
+    image: qdrant/qdrant:v1.20.3
+    ports:
+      - "127.0.0.1:6333:6333"
+    volumes:
+      - qdrant_data:/qdrant/storage
+
+  rabbitmq:
+    image: rabbitmq:4.4.1-management
+    environment:
+      RABBITMQ_DEFAULT_USER: sanad
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Définir RABBITMQ_PASSWORD dans Backend/Infrastructure/.env}
+    ports:
+      - "127.0.0.1:5673:5672"
+      - "127.0.0.1:15673:15672"
+    volumes:
+      - rabbit_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: ["start-dev", "--import-realm", "--http-port=8080"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:?Définir KEYCLOAK_ADMIN dans Backend/Infrastructure/.env}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Définir KEYCLOAK_ADMIN_PASSWORD dans Backend/Infrastructure/.env}
+      # Secret du client sanad-internal, injecté dans le realm lors du premier import.
+      SANAD_INTERNAL_CLIENT_SECRET: ${SANAD_INTERNAL_CLIENT_SECRET:?Définir SANAD_INTERNAL_CLIENT_SECRET dans Backend/Infrastructure/.env}
+    ports:
+      - "127.0.0.1:8180:8080"
+    volumes:
+      - ./keycloak/sanad-realm.json:/opt/keycloak/data/import/sanad-realm.json:ro
+      - ./keycloak/themes/sanad:/opt/keycloak/themes/sanad:ro
+      - keycloak_data:/opt/keycloak/data
+
+volumes:
+  messaging_postgres_data:
+  resources_postgres_data:
+  consultation_postgres_data:
+  accreditation_postgres_data:
+  ai_postgres_data:
+  rabbit_data:
+  keycloak_data:
+  mongo_data:
+  minio_data:
+  qdrant_data:

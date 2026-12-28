@@ -1,0 +1,309 @@
+# Déploiement complet de Sanad AI sur une seule machine (VM Azure ou test local).
+#   ./generate-env.sh https://mon-domaine       (une seule fois)
+#   docker compose --env-file .env.prod -f compose.prod.yml up -d --build
+#
+# Seul Caddy est exposé. Les services voient Keycloak à la même adresse publique que le navigateur :
+# l'alias réseau ${PUBLIC_HOST} pointe vers Caddy à l'intérieur de Docker.
+name: sanad-prod
+
+x-java: &java
+  restart: unless-stopped
+  mem_limit: 640m
+  depends_on: &java-deps
+    keycloak: { condition: service_healthy }
+    caddy: { condition: service_started }
+    config-service: { condition: service_healthy }
+    discovery-service: { condition: service_healthy }
+    rabbitmq: { condition: service_healthy }
+
+x-java-env: &java-env
+  JAVA_TOOL_OPTIONS: "-XX:TieredStopAtLevel=1 -XX:+UseSerialGC -Xms64m -Xmx320m"
+  KEYCLOAK_ISSUER: ${PUBLIC_URL:?Lancer generate-env.sh}/auth/realms/sanad
+  EUREKA_URL: http://discovery-service:8761/eureka
+  CONFIG_SERVER_URL: http://config-service:8888
+  RABBITMQ_HOST: rabbitmq
+  RABBITMQ_PORT: "5672"
+  RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+
+x-postgres: &postgres
+  image: postgres:17
+  restart: unless-stopped
+  mem_limit: 256m
+  healthcheck: &postgres-health
+    test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+    interval: 5s
+    timeout: 3s
+    retries: 30
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS}
+    ports:
+      - "${BIND_ADDRESS:-0.0.0.0}:${HTTP_PORT:-80}:${HTTP_PORT:-80}"
+      - "${BIND_ADDRESS:-0.0.0.0}:${HTTPS_PORT:-443}:443"
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    networks:
+      default:
+        aliases:
+          - ${PUBLIC_HOST}
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    restart: unless-stopped
+    mem_limit: 1g
+    command: ["start", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      SANAD_INTERNAL_CLIENT_SECRET: ${SANAD_INTERNAL_CLIENT_SECRET}
+      SANAD_PUBLIC_URL: ${PUBLIC_URL}
+      SANAD_PUBLIC_URL_ALT: ${PUBLIC_URL}
+      KC_HTTP_ENABLED: "true"
+      KC_HTTP_RELATIVE_PATH: /auth
+      KC_HOSTNAME: ${PUBLIC_URL}/auth
+      KC_HOSTNAME_ADMIN: http://localhost:${KEYCLOAK_ADMIN_PORT:-8180}/auth
+      KC_PROXY_HEADERS: xforwarded
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres-keycloak:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+      JAVA_OPTS_KC_HEAP: "-Xms128m -Xmx512m"
+    ports:
+      # Console d'administration : uniquement depuis la machine (tunnel SSH).
+      - "127.0.0.1:${KEYCLOAK_ADMIN_PORT:-8180}:8080"
+    volumes:
+      - ./keycloak/sanad-realm.json:/opt/keycloak/data/import/sanad-realm.json:ro
+      - ./keycloak/themes/sanad:/opt/keycloak/themes/sanad:ro
+    depends_on:
+      postgres-keycloak: { condition: service_healthy }
+    healthcheck:
+# Prêt = le realm sanad répond (le port et /health répondent trop tôt, pendant l'initialisation).
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /auth/realms/sanad HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && head -1 <&3 | grep -q ' 200 '"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+  postgres-keycloak:
+    <<: *postgres
+    environment: { POSTGRES_DB: keycloak, POSTGRES_USER: keycloak, POSTGRES_PASSWORD: "${KEYCLOAK_DB_PASSWORD}" }
+    volumes: ["keycloak_postgres_data:/var/lib/postgresql/data"]
+  postgres-messaging:
+    <<: *postgres
+    environment: { POSTGRES_DB: sanad_messaging, POSTGRES_USER: sanad_messaging, POSTGRES_PASSWORD: "${MESSAGING_DB_PASSWORD}" }
+    volumes: ["messaging_postgres_data:/var/lib/postgresql/data"]
+  postgres-resources:
+    <<: *postgres
+    environment: { POSTGRES_DB: sanad_resources, POSTGRES_USER: sanad_resources, POSTGRES_PASSWORD: "${RESOURCES_DB_PASSWORD}" }
+    volumes: ["resources_postgres_data:/var/lib/postgresql/data"]
+  postgres-consultation:
+    <<: *postgres
+    environment: { POSTGRES_DB: sanad_consultation, POSTGRES_USER: sanad_consultation, POSTGRES_PASSWORD: "${CONSULTATION_DB_PASSWORD}" }
+    volumes: ["consultation_postgres_data:/var/lib/postgresql/data"]
+  postgres-accreditation:
+    <<: *postgres
+    environment: { POSTGRES_DB: sanad_accreditation, POSTGRES_USER: sanad_accreditation, POSTGRES_PASSWORD: "${ACCREDITATION_DB_PASSWORD}" }
+    volumes: ["accreditation_postgres_data:/var/lib/postgresql/data"]
+  postgres-ai:
+    <<: *postgres
+    environment: { POSTGRES_DB: sanad_ai, POSTGRES_USER: sanad_ai, POSTGRES_PASSWORD: "${AI_DB_PASSWORD}" }
+    volumes: ["ai_postgres_data:/var/lib/postgresql/data"]
+
+  redis:
+    image: redis:7
+    restart: unless-stopped
+  mongodb:
+    image: mongo:8
+    restart: unless-stopped
+    mem_limit: 768m
+    command: ["--wiredTigerCacheSizeGB", "0.25"]
+    volumes: ["mongo_data:/data/db"]
+  minio:
+    image: ghcr.io/projekt-manager-org/minio:RELEASE.2025-09-07T16-13-09Z
+    restart: unless-stopped
+    command: server /data
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    volumes: ["minio_data:/data"]
+  rabbitmq:
+    image: rabbitmq:4.4.1-management
+    restart: unless-stopped
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: sanad
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    volumes: ["rabbit_data:/var/lib/rabbitmq"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+
+  config-service:
+    build: ../equipe/config-service
+    image: sanad/config-service:prod
+    restart: unless-stopped
+    mem_limit: 384m
+    environment: { JAVA_TOOL_OPTIONS: "-XX:TieredStopAtLevel=1 -XX:+UseSerialGC -Xmx192m" }
+    healthcheck: &java-health
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8888"]
+      interval: 5s
+      timeout: 3s
+      retries: 60
+  discovery-service:
+    build: ../equipe/discovery-service
+    image: sanad/discovery-service:prod
+    restart: unless-stopped
+    mem_limit: 512m
+    environment: { JAVA_TOOL_OPTIONS: "-XX:TieredStopAtLevel=1 -XX:+UseSerialGC -Xmx256m" }
+    healthcheck:
+      <<: *java-health
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8761"]
+
+  accreditation-service:
+    <<: *java
+    build: ../mohamed-amine-jery/accreditation-service
+    image: sanad/accreditation-service:prod
+    environment:
+      <<: *java-env
+      EUREKA_INSTANCE_IP: accreditation-service
+      POSTGRES_HOST: postgres-accreditation
+      POSTGRES_PORT: "5432"
+      DB_PASSWORD: ${ACCREDITATION_DB_PASSWORD}
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      DOCUMENT_ENCRYPTION_SECRET: ${DOCUMENT_ENCRYPTION_SECRET}
+    depends_on:
+      <<: *java-deps
+      postgres-accreditation: { condition: service_healthy }
+      minio: { condition: service_started }
+  consultation-service:
+    <<: *java
+    build: ../rayen-haddad/consultation-service
+    image: sanad/consultation-service:prod
+    environment:
+      <<: *java-env
+      EUREKA_INSTANCE_IP: consultation-service
+      POSTGRES_HOST: postgres-consultation
+      POSTGRES_PORT: "5432"
+      DB_PASSWORD: ${CONSULTATION_DB_PASSWORD}
+      SANAD_INTERNAL_CLIENT_SECRET: ${SANAD_INTERNAL_CLIENT_SECRET}
+    depends_on:
+      <<: *java-deps
+      postgres-consultation: { condition: service_healthy }
+  medical-record-service:
+    <<: *java
+    build: ../chahine-tabbabi/medical-record-service
+    image: sanad/medical-record-service:prod
+    environment:
+      <<: *java-env
+      EUREKA_INSTANCE_IP: medical-record-service
+      MONGODB_URI: mongodb://mongodb:27017/sanad_records
+      SANAD_INTERNAL_CLIENT_SECRET: ${SANAD_INTERNAL_CLIENT_SECRET}
+    depends_on:
+      <<: *java-deps
+      mongodb: { condition: service_started }
+  resources-service:
+    <<: *java
+    build: ../dhia-ayari/resources-service
+    image: sanad/resources-service:prod
+    environment:
+      <<: *java-env
+      EUREKA_INSTANCE_IP: resources-service
+      # Clés lues par le réseau interne ; l'issuer public reste vérifié.
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/auth/realms/sanad/protocol/openid-connect/certs
+      POSTGRES_HOST: postgres-resources
+      POSTGRES_PORT: "5432"
+      DB_PASSWORD: ${RESOURCES_DB_PASSWORD}
+      REDIS_HOST: redis
+    depends_on:
+      <<: *java-deps
+      postgres-resources: { condition: service_healthy }
+      redis: { condition: service_started }
+  emergency-service:
+    <<: *java
+    build: ../firas-khatib/emergency-service
+    image: sanad/emergency-service:prod
+    environment:
+      <<: *java-env
+      EUREKA_INSTANCE_IP: emergency-service
+      MONGODB_URI: mongodb://mongodb:27017/sanad_emergencies
+    depends_on:
+      <<: *java-deps
+      mongodb: { condition: service_started }
+  notification-service:
+    <<: *java
+    build: ../equipe/notification-service
+    image: sanad/notification-service:prod
+    environment:
+      <<: *java-env
+      EUREKA_INSTANCE_IP: notification-service
+      MONGODB_URI: mongodb://mongodb:27017/sanad_notifications
+    depends_on:
+      <<: *java-deps
+      mongodb: { condition: service_started }
+  messaging-service:
+    <<: *java
+    build: ../aziz-rajhi/messaging-service
+    image: sanad/messaging-service:prod
+    environment:
+      <<: *java-env
+      EUREKA_INSTANCE_IP: messaging-service
+      POSTGRES_HOST: postgres-messaging
+      DB_PASSWORD: ${MESSAGING_DB_PASSWORD}
+    depends_on:
+      <<: *java-deps
+      postgres-messaging: { condition: service_healthy }
+  gateway-service:
+    <<: *java
+    build: ../equipe/gateway-service
+    image: sanad/gateway-service:prod
+    environment:
+      <<: *java-env
+      EUREKA_INSTANCE_IP: gateway-service
+      # Clés lues par le réseau interne ; l'issuer public reste vérifié.
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/auth/realms/sanad/protocol/openid-connect/certs
+      FRONTEND_ORIGIN: ${PUBLIC_URL}
+      AI_URL: http://ai-service:8000
+
+  ai-service:
+    build: ../aziz-rajhi/ai-service
+    image: sanad/ai-service:prod
+    restart: unless-stopped
+    mem_limit: 384m
+    environment:
+      AI_DATABASE_URL: postgresql://sanad_ai:${AI_DB_PASSWORD}@postgres-ai:5432/sanad_ai
+      KEYCLOAK_ISSUER: ${PUBLIC_URL}/auth/realms/sanad
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      AI_MODEL_URL: ${AI_MODEL_URL:-}
+      AI_MODEL_NAME: ${AI_MODEL_NAME:-}
+      AI_MODEL_KEY: ${AI_MODEL_KEY:-}
+    depends_on:
+      postgres-ai: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+  sanad-web:
+    build: ../../Frontend/sanad-web
+    image: sanad/sanad-web:prod
+    restart: unless-stopped
+    depends_on:
+      gateway-service: { condition: service_started }
+
+volumes:
+  caddy_data:
+  keycloak_postgres_data:
+  messaging_postgres_data:
+  resources_postgres_data:
+  consultation_postgres_data:
+  accreditation_postgres_data:
+  ai_postgres_data:
+  mongo_data:
+  minio_data:
+  rabbit_data:

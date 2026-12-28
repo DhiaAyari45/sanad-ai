@@ -1,0 +1,38 @@
+<h1>Urgences</h1>
+<app-feedback [notice]="notice()" [error]="error()" [result]="result()" />
+<div class="columns">
+  @if (coordinates) {
+    <section class="panel wide"><h2>Alertes</h2>
+      <ul class="picks">@for (item of alerts(); track item['_id']) {
+        <li><button class="pick" [attr.aria-pressed]="alertId === item['_id']" (click)="selectAlert(item)">
+          <span class="grow">{{ dateTime(item['createdAt']) }}</span><span [class]="tone(item['priorite'])">Priorité {{ label(item['priorite']).toLowerCase() }}</span><span [class]="tone(item['status'])">{{ label(item['status']) }}</span></button></li>
+      } @empty { <li class="muted pick">{{ empty('Aucune alerte.') }}</li> }</ul>
+      <button class="secondary" (click)="load()">Actualiser</button>
+      @if (selected(); as item) {
+        <hr><h2>Alerte {{ shortId(item['_id']) }}</h2><p class="muted">Patient <code>{{ item['patientSub'] }}</code></p>
+        @if (item['status'] === 'OPEN' || item['status'] === 'IN_PROGRESS') {
+          <div class="actions">
+            @if (item['status'] === 'OPEN') { <button [disabled]="busy()" (click)="updateAlert('IN_PROGRESS')">Prendre en charge</button> }
+            <button class="secondary" [disabled]="busy()" (click)="updateAlert('RESOLVED')">Marquer résolue</button>
+            <button class="secondary" [disabled]="busy()" (click)="updateAlert('CANCELLED')">Annuler l’alerte</button></div>
+        }
+        <hr><button class="secondary" [disabled]="busy()" (click)="findMatches()">Voir les donneurs proches</button>
+        <hr><h3>Ajouter un besoin</h3><div class="pair"><label>Code médicament <input [(ngModel)]="need.codeMedicament"></label><label>Quantité requise <input type="number" min="1" [(ngModel)]="need.quantite"></label></div>
+        <button [disabled]="busy() || !need.codeMedicament" (click)="addNeed()">Ajouter le besoin</button>
+        <hr><h3>Affecter une intervention</h3><label>Identifiant structure <input [(ngModel)]="intervention.structureId"></label><label>Description <textarea [(ngModel)]="intervention.description"></textarea></label>
+        <button [disabled]="busy() || !intervention.structureId" (click)="addIntervention()">Affecter</button>
+      }</section>
+  }
+  <div class="stack">
+    @if (coordinates) {
+      <section class="panel"><h2>Créer une alerte</h2><label>Identifiant du patient <input [(ngModel)]="alert.patientSub"></label>
+        <label>Priorité <select [(ngModel)]="alert.priorite"><option value="LOW">Basse</option><option value="MEDIUM">Moyenne</option><option value="HIGH">Haute</option><option value="CRITICAL">Critique</option></select></label>
+        <div class="pair"><label>Longitude <input type="number" [(ngModel)]="alert.lon"></label><label>Latitude <input type="number" [(ngModel)]="alert.lat"></label></div>
+        <div class="actions"><button [disabled]="busy() || !alert.patientSub" (click)="createAlert()">Créer l’alerte</button><button class="secondary" (click)="locate(alert)">Utiliser ma position</button></div></section>
+    }
+    <section class="panel"><h2>Disponibilité donneur</h2><label>Groupe sanguin <select [(ngModel)]="donor.groupeSanguin">@for (g of groups; track g) { <option>{{ g }}</option> }</select></label>
+      <div class="pair"><label>Longitude <input type="number" [(ngModel)]="donor.lon"></label><label>Latitude <input type="number" [(ngModel)]="donor.lat"></label></div>
+      <label class="check"><input type="checkbox" [(ngModel)]="donor.disponible"> Je suis disponible pour donner</label>
+      <div class="actions"><button [disabled]="busy()" (click)="updateDonor()">Enregistrer</button><button class="secondary" (click)="locate(donor)">Utiliser ma position</button></div></section>
+  </div>
+</div>

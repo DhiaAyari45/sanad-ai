@@ -1,0 +1,23 @@
+server:
+  port: 8761
+spring:
+  application:
+    name: discovery-service
+eureka:
+  client:
+    register-with-eureka: false
+    fetch-registry: false
+  instance:
+    hostname: localhost
+  server:
+    # Développement local : les services redémarrent souvent ; on retire vite les instances arrêtées
+    # pour que le Gateway (lb://) n'envoie pas de requêtes vers un processus mort.
+    enable-self-preservation: ${EUREKA_SELF_PRESERVATION:false}
+    eviction-interval-timer-in-ms: 10000
+    # Sans ce cache (30 s), un service enregistré est visible immédiatement par le Gateway.
+    use-read-only-response-cache: false
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

@@ -1,0 +1,63 @@
+<h1>Médicaments et campagnes</h1>
+<app-feedback [notice]="notice()" [error]="error()" [result]="result()" />
+<div class="search" role="search">
+  <label>Médicament <input [(ngModel)]="medicineQuery" placeholder="Nom ou code" (keyup.enter)="load()"></label>
+  <label>Zone <input [(ngModel)]="zone" placeholder="Toutes" (keyup.enter)="load()"></label>
+  <button (click)="load()">Rechercher</button>
+</div>
+<div class="columns">
+  <div class="wide table-box"><table>
+    <thead><tr><th scope="col">Médicament</th><th scope="col">Structure</th><th scope="col">Zone</th><th scope="col" class="num">Quantité</th><th scope="col">État</th>
+      @if (manages) { <th scope="col">Action</th> }</tr></thead>
+    <tbody>@for (item of medicines(); track $index) {
+      <tr><th scope="row">{{ item['name'] }}<small>{{ item['code'] }}</small></th><td>{{ item['facility_name'] }}</td><td>{{ item['zone'] }}</td>
+        <td class="num">{{ item['quantity'] }}</td><td><span [class]="state(item).css">{{ state(item).text }}</span></td>
+        @if (manages) { <td><button class="secondary" (click)="selectMedicine(item)">Ajuster</button></td> }</tr>
+    } @empty { <tr><td [attr.colspan]="manages ? 6 : 5" class="muted">{{ empty('Aucun médicament trouvé.') }}</td></tr> }</tbody>
+  </table></div>
+  @if (manages) {
+    <section class="panel" id="stock"><h2>Ajuster le stock</h2>
+      <label>Structure <input list="structures" [(ngModel)]="stock.facilityId" (ngModelChange)="syncVersion()" placeholder="Identifiant"></label>
+      <datalist id="structures">@for (f of facilities(); track f.id) { <option [value]="f.id">{{ f.name }}</option> }</datalist>
+      @if (facilityName()) { <p class="muted">{{ facilityName() }}</p> }
+      <label>Code du médicament <input [(ngModel)]="stock.code" (ngModelChange)="syncVersion()"></label>
+      <label>Variation (+ entrée, − sortie) <input type="number" [(ngModel)]="stock.delta"></label>
+      <label>Seuil critique <input type="number" min="0" [(ngModel)]="stock.seuilCritique"></label>
+      <button [disabled]="busy() || !stock.facilityId || !stock.code || !stock.delta" (click)="updateStock()">Mettre à jour le stock</button>
+    </section>
+  }
+</div>
+<h2>Campagnes de dons</h2>
+<div class="columns">
+  @for (item of campaigns(); track item['id']) {
+    <article class="panel"><div class="actions"><h3 class="grow">Campagne {{ shortId(item['id']) }}</h3><span [class]="tone(item['status'])">{{ label(item['status']) }}</span></div>
+      <div class="meter"><i [style.width.%]="percent(item)"></i></div>
+      <p>{{ item['donated_quantity'] }} unités reçues sur {{ item['target_quantity'] }}</p>
+      @if (item['status'] === 'OPEN') {
+        <label>Quantité à donner <input type="number" min="1" [ngModel]="quantity(item)" (ngModelChange)="quantities[key(item)] = $event"></label>
+      }
+      <div class="actions">
+        @if (item['status'] === 'OPEN') { <button [disabled]="busy()" (click)="donate(item)">Faire un don</button> }
+        @if (item['owner_sub'] === auth.subject() && item['status'] !== 'CLOSED') {
+          <button class="secondary" [disabled]="busy()" (click)="changeCampaignStatus(item, item['status'] === 'OPEN' ? 'SUSPENDED' : 'OPEN')">{{ item['status'] === 'OPEN' ? 'Suspendre' : 'Reprendre' }}</button>
+          <button class="secondary" [disabled]="busy()" (click)="changeCampaignStatus(item, 'CLOSED')">Clôturer</button>
+        }
+      </div></article>
+  } @empty { <p class="muted">{{ empty('Aucune campagne pour le moment.') }}</p> }
+</div>
+@if (manages) {
+  <div class="columns">
+    <section class="panel"><h2>Nouvelle campagne</h2>
+      <label>Identifiant du besoin <input [(ngModel)]="campaign.besoinId"></label><label>Quantité cible <input type="number" min="1" [(ngModel)]="campaign.quantiteCible"></label>
+      <button [disabled]="busy() || !campaign.besoinId" (click)="createCampaign()">Créer la campagne</button></section>
+    <section class="panel"><h2>Nouvelle structure</h2>
+      <label>Nom <input [(ngModel)]="facility.name"></label><label>Zone <input [(ngModel)]="facility.zone"></label>
+      <div class="pair"><label>Longitude <input type="number" [(ngModel)]="facility.lon"></label><label>Latitude <input type="number" [(ngModel)]="facility.lat"></label></div>
+      <div class="actions"><button [disabled]="busy() || !facility.name || !facility.zone" (click)="createFacility()">Créer la structure</button><button class="secondary" (click)="locate(facility)">Utiliser ma position</button></div></section>
+    @if (auth.hasRole('admin')) {
+      <section class="panel"><h2>Nouveau médicament</h2>
+        <label>Code <input [(ngModel)]="medicine.code"></label><label>Nom <input [(ngModel)]="medicine.name"></label>
+        <button [disabled]="busy() || !medicine.code || !medicine.name" (click)="createMedicine()">Enregistrer le médicament</button></section>
+    }
+  </div>
+}

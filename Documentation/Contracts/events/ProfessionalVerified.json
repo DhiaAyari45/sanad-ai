@@ -1,0 +1,19 @@
+{
+  "eventId": "7d0c9b0e-3c1f-4b9a-9a57-2f6d1c0b8e11",
+  "eventType": "ProfessionalVerified",
+  "aggregateId": "0b6e2f7a-4c1d-4e9b-8a35-d27c90f1e4a2",
+  "correlationId": "c2a1e6f0-7b4d-4e8a-a3c9-6d5f1b2e0a77",
+  "occurredAt": "2026-11-12T09:30:00Z",
+  "schemaVersion": 1,
+  "payload": {
+    "habilitationId": "5b8f2d4a-91e3-4c6b-8f1a-0e2d7c9a4b33",
+    "acteurSub": "0b6e2f7a-4c1d-4e9b-8a35-d27c90f1e4a2",
+    "categorie": "PRATICIEN",
+    "statut": "VERIFIED",
+    "juridiction": "TN-ZAGHOUAN",
+    "actes": ["CONSULTATION", "PRESCRIPTION"],
+    "valideDepuis": "2026-11-12T09:30:00Z",
+    "expireLe": "2027-11-12T00:00:00Z",
+    "version": 1
+  }
+}

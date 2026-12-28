@@ -1,0 +1,73 @@
+server:
+  port: 8080
+spring:
+  application:
+    name: gateway-service
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER:http://localhost:8180/realms/sanad}
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: accreditation
+              uri: lb://accreditation-service
+              predicates: [Path=/api/accreditation/**]
+            - id: consultation
+              uri: lb://consultation-service
+              predicates: [Path=/api/consultations/**]
+            - id: consultation-status
+              uri: lb://consultation-service
+              predicates: [Path=/api/consultation/**]
+            - id: records
+              uri: lb://medical-record-service
+              predicates: [Path=/api/records/**]
+            - id: resources
+              uri: lb://resources-service
+              predicates: [Path=/api/resources/**]
+            - id: emergencies
+              uri: lb://emergency-service
+              predicates: [Path=/api/emergencies/**]
+            - id: notifications
+              uri: lb://notification-service
+              predicates: [Path=/api/notifications/**]
+            - id: messaging
+              uri: lb://messaging-service
+              predicates: [Path=/api/messaging/**]
+            - id: ai
+              uri: ${AI_URL:http://localhost:8000}
+              predicates: [Path=/api/ai/**]
+          globalcors:
+            cors-configurations:
+              '[/**]':
+                allowedOrigins: ${FRONTEND_ORIGIN:http://localhost:4200}
+                allowedMethods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
+                allowedHeaders: ['*']
+sanad:
+  security:
+    audience: ${KEYCLOAK_AUDIENCE:sanad-api}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+eureka:
+  client:
+    # Relire le registre toutes les 5 s (30 s par défaut) : évite les 503 après un démarrage.
+    registry-fetch-interval-seconds: 5
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+  instance:
+    # Les services écoutent sur 127.0.0.1 en local : on enregistre cette adresse (surchargée en conteneur).
+    prefer-ip-address: true
+    # Un service arrêté brutalement est retiré en 60 s environ (mesuré ; Eureka compte deux fois la durée du bail).
+    lease-renewal-interval-in-seconds: 10
+    lease-expiration-duration-in-seconds: 30
+    ip-address: ${EUREKA_INSTANCE_IP:127.0.0.1}
+
+# Le client Eureka garde déjà le registre en mémoire : pas de second cache (35 s) dans le load balancer.
+spring.cloud.loadbalancer.cache.enabled: false

@@ -1,0 +1,91 @@
+@import url('https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&display=swap');
+/* Charte Sanad AI (mêmes couleurs que Frontend/sanad-web/src/styles.css) */
+:root {
+    --sanad-primary: #2148c7;
+    --sanad-primary-dark: #1a3aa3;
+    --sanad-ink: #10204a;
+    --sanad-muted: #53607f;
+    --sanad-soft: #e3eafc;
+
+    --pf-v5-global--primary-color--100: var(--sanad-primary);
+    --pf-v5-global--primary-color--200: var(--sanad-primary-dark);
+    --pf-v5-global--link--Color: var(--sanad-primary);
+    --pf-v5-global--link--Color--hover: var(--sanad-primary-dark);
+    --pf-v5-global--FontFamily--text: "Readex Pro", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    --pf-v5-global--FontFamily--heading: var(--pf-v5-global--FontFamily--text);
+    --keycloak-card-top-color: var(--sanad-primary);
+}
+
+/* Fond : bleu nuit au lieu de l'image Keycloak */
+.login-pf body {
+    background: #10204a;
+}
+
+/* En-tête : logo + nom du realm (« Sanad AI ») */
+#kc-header-wrapper {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    color: #fff;
+    font-size: 2rem;
+    font-weight: 700;
+    letter-spacing: .5px;
+    text-transform: none;
+}
+#kc-header-wrapper::before {
+    content: "";
+    width: 76px;
+    height: 76px;
+    border-radius: 20px;
+    background: #fff url("../img/logo.png?v=2") center / 64px no-repeat;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .25);
+}
+#kc-header-wrapper::after {
+    content: "Plateforme de santé connectée";
+    font-size: .95rem;
+    font-weight: 400;
+    opacity: .85;
+}
+
+/* Carte de connexion */
+.pf-v5-c-login__main {
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, .30);
+}
+.pf-v5-c-login__main-header {
+    border-top-width: 6px;
+}
+#kc-page-title {
+    color: var(--sanad-ink);
+    font-weight: 600;
+}
+
+/* Champs et bouton */
+.pf-v5-c-form-control {
+    border-radius: 8px;
+}
+.pf-v5-c-form-control:focus-within {
+    --pf-v5-c-form-control--after--BorderBottomColor: var(--sanad-primary);
+}
+.pf-v5-c-button.pf-m-primary {
+    border-radius: 8px;
+    font-weight: 600;
+    padding-block: 10px;
+    background-color: var(--sanad-primary);
+}
+.pf-v5-c-button.pf-m-primary:hover,
+.pf-v5-c-button.pf-m-primary:focus {
+    background-color: var(--sanad-primary-dark);
+}
+
+/* Bandeau « Pas de compte ? S'inscrire » */
+.pf-v5-c-login__main-footer-band {
+    background: var(--sanad-soft);
+}
+
+@media (max-width: 600px) {
+    #kc-header-wrapper { font-size: 1.6rem; }
+    .pf-v5-c-login__main { border-radius: 0; }
+}

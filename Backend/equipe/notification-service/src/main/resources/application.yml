@@ -1,0 +1,42 @@
+server:
+  port: ${PORT:8086}
+spring:
+  application:
+    name: notification-service
+  mongodb:
+    uri: ${MONGODB_URI:mongodb://localhost:27017/sanad_notifications}
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5673}
+    username: ${RABBITMQ_USER:sanad}
+    password: ${RABBITMQ_PASSWORD:sanad_dev}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER:http://localhost:8180/realms/sanad}
+sanad:
+  security:
+    audience: ${KEYCLOAK_AUDIENCE:sanad-api}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+eureka:
+  client:
+    # Relire le registre toutes les 5 s (30 s par défaut) : évite les 503 après un démarrage.
+    registry-fetch-interval-seconds: 5
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+  instance:
+    # Les services écoutent sur 127.0.0.1 en local : on enregistre cette adresse (surchargée en conteneur).
+    prefer-ip-address: true
+    # Un service arrêté brutalement est retiré en 60 s environ (mesuré ; Eureka compte deux fois la durée du bail).
+    lease-renewal-interval-in-seconds: 10
+    lease-expiration-duration-in-seconds: 30
+    ip-address: ${EUREKA_INSTANCE_IP:127.0.0.1}
+
+# Le client Eureka garde déjà le registre en mémoire : pas de second cache (35 s) dans le load balancer.
+spring.cloud.loadbalancer.cache.enabled: false

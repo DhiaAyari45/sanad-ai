@@ -1,0 +1,19 @@
+<h1>Messagerie privée</h1>
+<app-feedback [notice]="notice()" [error]="error()" [result]="result()" />
+<div class="columns">
+  <div class="stack">
+    <section class="panel"><h2>Conversations</h2>
+      <ul class="picks">@for (item of conversations(); track item['id']) {
+        <li><button class="pick" [attr.aria-pressed]="chat.conversationId === item['id']" (click)="selectConversation(item['id'])"><span class="grow">Avec {{ other(item) }}</span><span class="muted">{{ dateTime(item['createdAt']) }}</span></button></li>
+      } @empty { <li class="muted pick">{{ empty('Aucune conversation.') }}</li> }</ul>
+      <button class="secondary" (click)="load()">Actualiser</button></section>
+    <section class="panel"><h2>Nouvelle conversation</h2><label>Identifiant du destinataire <input [(ngModel)]="chat.participantSub"></label>
+      <button [disabled]="busy() || !chat.participantSub" (click)="createConversation()">Démarrer</button></section>
+  </div>
+  <section class="panel wide"><h2>Messages</h2>
+    @if (chat.conversationId) {
+      <ul class="thread">@for (item of messages(); track item['id']) { <li [class.me]="item['senderSub'] === auth.subject()">{{ item['content'] }}<small>{{ dateTime(item['sentAt']) }}</small></li> }
+        @empty { <li>Aucun message dans cette conversation.</li> }</ul>
+      <label>Message <textarea [(ngModel)]="chat.content"></textarea></label><button [disabled]="busy() || !chat.content.trim()" (click)="sendMessage()">Envoyer</button>
+    } @else { <p class="muted">Choisissez une conversation ou démarrez-en une.</p> }</section>
+</div>

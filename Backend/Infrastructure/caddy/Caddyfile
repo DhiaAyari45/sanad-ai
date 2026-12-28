@@ -1,0 +1,27 @@
+# Unique point d'entrée public. Avec un nom de domaine, Caddy obtient et renouvelle le certificat HTTPS.
+{$SITE_ADDRESS} {
+	encode gzip
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options SAMEORIGIN
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+
+	# Administration de Keycloak : jamais publique, accessible par tunnel SSH sur le port 8180.
+	handle /auth/admin* {
+		respond 404
+	}
+	handle /auth/realms/master* {
+		respond 404
+	}
+	handle /auth/* {
+		reverse_proxy keycloak:8080
+	}
+	handle /api/* {
+		reverse_proxy gateway-service:8080
+	}
+	handle {
+		reverse_proxy sanad-web:80
+	}
+}
